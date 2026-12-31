@@ -907,7 +907,7 @@ impl Paths {
     /// platform has no config dir (rare) .
     #[cfg(not(target_os = "tvos"))]
     pub fn resolve() -> Result<Self, ConfigError> {
-        let dirs = directories::ProjectDirs::from("dev", "apple-music-rust", "AppleMusicRust")
+        let dirs = directories::ProjectDirs::from("dev", "apple-music-rust", "AppleMusicRustProva")
             .ok_or(ConfigError::NoHome)?;
         let config_file = dirs.config_dir().join("config.toml");
         let program = std::env::current_exe().ok();
@@ -944,7 +944,7 @@ impl Paths {
 
     /// The data folder of the system, used until the user chooses another.
     pub fn usual_data_dir() -> Option<PathBuf> {
-        directories::ProjectDirs::from("dev", "apple-music-rust", "AppleMusicRust")
+        directories::ProjectDirs::from("dev", "apple-music-rust", "AppleMusicRustProva")
             .map(|dirs| dirs.data_dir().to_path_buf())
     }
 

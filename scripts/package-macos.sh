@@ -10,7 +10,7 @@ VERSION="$(sed -n 's/^version = "\(.*\)"/\1/p' "$ROOT/Cargo.toml" | head -1)"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
-APP="$WORK/Apple Music Rust.app"
+APP="$WORK/Apple Music Rust Prova.app"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$WORK/icon.iconset" "$ROOT/dist"
 install -m755 "$PROGRAM" "$APP/Contents/MacOS/apple-music-rust"
 
@@ -25,9 +25,9 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <key>CFBundleName</key><string>Apple Music Rust</string>
+  <key>CFBundleName</key><string>Apple Music Rust Prova</string>
   <key>CFBundleExecutable</key><string>apple-music-rust</string>
-  <key>CFBundleIdentifier</key><string>dev.apple-music-rust.AppleMusicRust</string>
+  <key>CFBundleIdentifier</key><string>dev.apple-music-rust.AppleMusicRustProva</string>
   <key>CFBundleIconFile</key><string>icon</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>$VERSION</string>

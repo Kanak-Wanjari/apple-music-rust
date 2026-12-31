@@ -76,7 +76,7 @@ mod platform {
     use zeroize::{Zeroize, Zeroizing};
 
     const MAGIC: &[u8; 4] = b"AMR1";
-    const SERVICE: &str = "dev.apple-music-rust.AppleMusicRust";
+    const SERVICE: &str = "dev.apple-music-rust.AppleMusicRustProva";
     const ACCOUNT: &str = "storage-key";
     const IV_LEN: usize = 16;
     const TAG_LEN: usize = 32;
