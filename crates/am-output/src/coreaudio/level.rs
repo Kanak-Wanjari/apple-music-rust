@@ -9,17 +9,18 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, Once, Weak};
 use std::time::{Duration, Instant};
 
-use super::{checked, code, get, set, Address, ObjectId, Range, OUTPUT};
-use super::{AudioObjectGetPropertyData, OsStatus, OutputError};
+use super::{code, get, set, Address, ObjectId, Range, OUTPUT};
+use super::{OsStatus, OutputError};
 
 const DECIBELS: u32 = code(b"vold");
 const RANGE: u32 = code(b"vdb#");
 const MUTE: u32 = code(b"mute");
-const TO_DECIBELS: u32 = code(b"v2db");
-const TO_SCALAR: u32 = code(b"db2v");
 
-/// A key moves the volume by one part of these, as the system does.
+/// A key moves the volume by one part of these, as the system does, but not by more
+/// decibels than [`STEP`]. The decibels are counted because the scale of the system is
+/// not the same in its two directions: a key up would not undo a key down.
 const STEPS: f32 = 16.0;
+const STEP: f32 = 4.0;
 /// A device says it has moved a little later.
 const MOVING: Duration = Duration::from_secs(1);
 /// Closer than this, in decibels, is the same volume.
@@ -77,33 +78,12 @@ trait Panel: Send {
     fn range(&self, element: u32) -> Option<(f32, f32)>;
     fn read(&self, element: u32) -> Option<f32>;
     fn write(&self, element: u32, decibels: f32) -> Result<(), OutputError>;
-    /// These decibels moved by a part of the scale of the system.
-    fn stepped(&self, element: u32, decibels: f32, step: f32) -> Option<f32>;
     fn is_muted(&self) -> bool;
     /// False when the device can't be silenced.
     fn mute(&self, on: bool) -> bool;
 }
 
 struct Real(ObjectId);
-
-impl Real {
-    fn converted(&self, address: Address, value: f32) -> Option<f32> {
-        let mut value = value;
-        let mut size = 4;
-        // SAFETY: the property is read from `value` and written to it.
-        let status = unsafe {
-            AudioObjectGetPropertyData(
-                self.0,
-                &address,
-                0,
-                std::ptr::null(),
-                &mut size,
-                (&raw mut value).cast(),
-            )
-        };
-        checked("convert", status).ok().map(|()| value)
-    }
-}
 
 impl Panel for Real {
     fn range(&self, element: u32) -> Option<(f32, f32)> {
@@ -121,11 +101,6 @@ impl Panel for Real {
 
     fn write(&self, element: u32, decibels: f32) -> Result<(), OutputError> {
         set(self.0, on(DECIBELS, element), decibels)
-    }
-
-    fn stepped(&self, element: u32, decibels: f32, step: f32) -> Option<f32> {
-        let scalar = self.converted(on(TO_SCALAR, element), decibels)?;
-        self.converted(on(TO_DECIBELS, element), (scalar + step).clamp(0.0, 1.0))
     }
 
     fn is_muted(&self) -> bool {
@@ -276,11 +251,10 @@ impl Level {
             self.panel.mute(false);
         }
         self.notice();
-        let step = if way == Turn::Up { 1.0 } else { -1.0 } / STEPS;
         for knob in &mut self.knobs {
-            let next = self.panel.stepped(knob.element, knob.base, step);
-            let even = knob.base + step * (knob.most - knob.least);
-            knob.base = next.unwrap_or(even).clamp(knob.least, knob.most);
+            let step = ((knob.most - knob.least) / STEPS).min(STEP);
+            let step = if way == Turn::Up { step } else { -step };
+            knob.base = (knob.base + step).clamp(knob.least, knob.most);
         }
         self.apply();
         true
@@ -376,9 +350,6 @@ mod tests {
             let at = self.at(element).ok_or(OutputError::NoDevice)?;
             lock(&self.channels)[at] = decibels;
             Ok(())
-        }
-        fn stepped(&self, _element: u32, decibels: f32, step: f32) -> Option<f32> {
-            Some((decibels + step * 60.0).clamp(-60.0, 0.0))
         }
         fn is_muted(&self) -> bool {
             *lock(&self.muted)
